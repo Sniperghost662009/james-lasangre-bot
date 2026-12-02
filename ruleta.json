@@ -1,0 +1,44 @@
+{
+  "totalSpins": 5,
+  "history": [
+    {
+      "number": 33,
+      "color": "black",
+      "emoji": "⚫",
+      "at": 1794557071928
+    },
+    {
+      "number": 34,
+      "color": "red",
+      "emoji": "🔴",
+      "at": 1794557109165
+    },
+    {
+      "number": 28,
+      "color": "black",
+      "emoji": "⚫",
+      "at": 1794557205665
+    },
+    {
+      "number": 22,
+      "color": "black",
+      "emoji": "⚫",
+      "at": 1794557315518
+    },
+    {
+      "number": 5,
+      "color": "red",
+      "emoji": "🔴",
+      "at": 1794703579645
+    }
+  ],
+  "stats": {
+    "17553950769367": {
+      "spins": 5,
+      "wins": 2,
+      "staked": 1001900,
+      "returned": 1000200,
+      "bestWin": 500000
+    }
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+auth_james_v3/
+.env
+*.db
+*.db-shm
+*.db-wal
+james_contactos.json
+tmp/
+temp/
+*.log

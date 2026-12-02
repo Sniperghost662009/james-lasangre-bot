@@ -1,0 +1,83 @@
+{
+  "17553950769367": {
+    "jid": "17553950769367@lid",
+    "cleanId": "17553950769367",
+    "coins": 2674929,
+    "streak": 3,
+    "lastDaily": 1794703445422,
+    "lastTarea": 1794537784321,
+    "tasksDone": 6
+  },
+  "108152225828991": {
+    "jid": "108152225828991@lid",
+    "cleanId": "108152225828991",
+    "coins": 10909,
+    "streak": 1,
+    "lastDaily": 1794704022147,
+    "lastTarea": 1794432828774,
+    "tasksDone": 2
+  },
+  "111613516509389": {
+    "jid": "111613516509389@lid",
+    "cleanId": "111613516509389",
+    "coins": 21796,
+    "streak": 1,
+    "lastDaily": 1796010498854,
+    "lastTarea": 1794544009944,
+    "tasksDone": 1
+  },
+  "201996942491761": {
+    "jid": "201996942491761@lid",
+    "cleanId": "201996942491761",
+    "coins": 1279,
+    "streak": 0,
+    "lastDaily": 0,
+    "lastTarea": 1794456297344,
+    "tasksDone": 1
+  },
+  "61130923892804": {
+    "jid": "61130923892804@lid",
+    "cleanId": "61130923892804",
+    "coins": 1780000,
+    "streak": 0,
+    "lastDaily": 0,
+    "lastTarea": 0,
+    "tasksDone": 0
+  },
+  "74157542867146": {
+    "jid": "74157542867146@lid",
+    "cleanId": "74157542867146",
+    "coins": 1000000,
+    "streak": 0,
+    "lastDaily": 0,
+    "lastTarea": 0,
+    "tasksDone": 0
+  },
+  "51785259560970": {
+    "jid": "51785259560970@lid",
+    "cleanId": "51785259560970",
+    "coins": 1625,
+    "streak": 0,
+    "lastDaily": 0,
+    "lastTarea": 1794543961362,
+    "tasksDone": 1
+  },
+  "274775515652149": {
+    "jid": "274775515652149@lid",
+    "cleanId": "274775515652149",
+    "coins": 510901,
+    "streak": 1,
+    "lastDaily": 1794703457033,
+    "lastTarea": 1794703390348,
+    "tasksDone": 1
+  },
+  "102805058650329": {
+    "jid": "102805058650329@lid",
+    "cleanId": "102805058650329",
+    "coins": 10000,
+    "streak": 1,
+    "lastDaily": 1794704769177,
+    "lastTarea": 0,
+    "tasksDone": 0
+  }
+}

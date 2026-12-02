@@ -1,0 +1,317 @@
+{
+  "1": {
+    "type": "question",
+    "text": "¿Es un ser humano real?",
+    "yes": "einstein",
+    "no": "mario"
+  },
+  "einstein": {
+    "type": "question",
+    "text": "¿Es futbolista?",
+    "yes": "1772740686632",
+    "no": "1772740686631"
+  },
+  "mario": {
+    "type": "question",
+    "text": "¿Es un hombre vestido de mujer?",
+    "yes": "1772740878944",
+    "no": "1772740878943"
+  },
+  "nelson_mandela": {
+    "type": "guess",
+    "name": "Nelson Mandela",
+    "desc": "Líder sudafricano y símbolo contra el apartheid."
+  },
+  "frida_kahlo": {
+    "type": "guess",
+    "name": "Frida Kahlo",
+    "desc": "Pintora mexicana famosa por sus autorretratos y estilo único."
+  },
+  "taylor_swift": {
+    "type": "guess",
+    "name": "Taylor Swift",
+    "desc": "Cantautora internacionalmente conocida por su versatilidad musical."
+  },
+  "lionel_messi": {
+    "type": "guess",
+    "name": "Lionel Messi",
+    "desc": "Futbolista argentino, uno de los mejores goleadores de la historia."
+  },
+  "oprah_winfrey": {
+    "type": "guess",
+    "name": "Oprah Winfrey",
+    "desc": "Presentadora y empresaria influyente en medios."
+  },
+  "barack_obama": {
+    "type": "guess",
+    "name": "Barack Obama",
+    "desc": "44° presidente de los Estados Unidos, figura pública global."
+  },
+  "elon_musk": {
+    "type": "guess",
+    "name": "Elon Musk",
+    "desc": "Empresario tecnológico conocido por SpaceX, Tesla y proyectos públicos polémicos."
+  },
+  "malala_yousafzai": {
+    "type": "guess",
+    "name": "Malala Yousafzai",
+    "desc": "Activista por la educación de las niñas y premio Nobel de la Paz."
+  },
+  "napoleon": {
+    "type": "guess",
+    "name": "Napoleon Bonaparte",
+    "desc": "Líder militar y figura histórica europea muy conocida."
+  },
+  "muhammad_ali": {
+    "type": "guess",
+    "name": "Muhammad Ali",
+    "desc": "Legendario boxeador y figura cultural del siglo XX."
+  },
+  "pablo_picasso": {
+    "type": "guess",
+    "name": "Pablo Picasso",
+    "desc": "Pintor y escultor clave del modernismo y cubismo."
+  },
+  "ada_lovelace": {
+    "type": "guess",
+    "name": "Ada Lovelace",
+    "desc": "Pionera de la programación y figura histórica en computación."
+  },
+  "marie_curie": {
+    "type": "guess",
+    "name": "Marie Curie",
+    "desc": "Científica pionera en radioactividad, doble Nobel."
+  },
+  "william_shakespeare": {
+    "type": "guess",
+    "name": "William Shakespeare",
+    "desc": "Dramaturgo y poeta inglés, figura clave de la literatura occidental."
+  },
+  "darth_vader": {
+    "type": "guess",
+    "name": "Darth Vader",
+    "desc": "Villano icónico de Star Wars, conocido por su casco y respiración mecánica."
+  },
+  "master_chief": {
+    "type": "guess",
+    "name": "Master Chief",
+    "desc": "Supersoldado de la saga Halo, conocido por su armadura y liderazgo en combate."
+  },
+  "lara_croft": {
+    "type": "guess",
+    "name": "Lara Croft",
+    "desc": "Aventurera y arqueóloga protagonista de Tomb Raider."
+  },
+  "link": {
+    "type": "guess",
+    "name": "Link",
+    "desc": "Héroe silencioso de la serie The Legend of Zelda."
+  },
+  "kratos": {
+    "type": "guess",
+    "name": "Kratos",
+    "desc": "Protagonista de God of War, guerrero mitológico característico."
+  },
+  "sherlock_holmes": {
+    "type": "guess",
+    "name": "Sherlock Holmes",
+    "desc": "Detective ficticio famoso por su deducción y casos londinenses."
+  },
+  "spider_man": {
+    "type": "guess",
+    "name": "Spider-Man",
+    "desc": "Superhéroe arácnido de Marvel, conocido por su agilidad y sentido arácnido."
+  },
+  "goku": {
+    "type": "guess",
+    "name": "Goku",
+    "desc": "Protagonista de Dragon Ball, guerrero Saiyajin ampliamente reconocido."
+  },
+  "naruto": {
+    "type": "guess",
+    "name": "Naruto Uzumaki",
+    "desc": "Ninja protagonista del anime Naruto, conocido por su perseverancia."
+  },
+  "harry_potter": {
+    "type": "guess",
+    "name": "Harry Potter",
+    "desc": "Joven mago protagonista de la saga creada por J.K. Rowling."
+  },
+  "hermione_granger": {
+    "type": "guess",
+    "name": "Hermione Granger",
+    "desc": "Compañera de Hogwarts, reconocida por su inteligencia y lealtad."
+  },
+  "homer_simpson": {
+    "type": "guess",
+    "name": "Homer Simpson",
+    "desc": "Patriarca de Los Simpson, figura icónica de la cultura pop."
+  },
+  "batman": {
+    "type": "guess",
+    "name": "Batman",
+    "desc": "Héroe enmascarado de DC, conocido por su inteligencia y gadgets."
+  },
+  "superman": {
+    "type": "guess",
+    "name": "Superman",
+    "desc": "Hombre de acero, uno de los superhéroes más reconocibles."
+  },
+  "elsa": {
+    "type": "guess",
+    "name": "Elsa",
+    "desc": "Princesa de Disney conocida por su poder de hielo y la película Frozen."
+  },
+  "1772740686631": {
+    "type": "question",
+    "text": "¿Es de BDN?",
+    "yes": "1772740744505",
+    "no": "1772740744504"
+  },
+  "1772740686632": {
+    "type": "guess",
+    "name": "Leonel Messi",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772740744504": {
+    "type": "question",
+    "text": "¿Es homosexual?",
+    "yes": "1772740975101",
+    "no": "1772740975100"
+  },
+  "1772740744505": {
+    "type": "question",
+    "text": "¿Chambea?",
+    "yes": "1772740828557",
+    "no": "1772740828556"
+  },
+  "1772740828556": {
+    "type": "question",
+    "text": "¿Es homosexual?",
+    "yes": "1772741703934",
+    "no": "1772741703933"
+  },
+  "1772740828557": {
+    "type": "question",
+    "text": "¿Es chad?",
+    "yes": "1772741214762",
+    "no": "1772741214761"
+  },
+  "1772740878943": {
+    "type": "question",
+    "text": "¿Es un mapache?",
+    "yes": "1772741391380",
+    "no": "1772741391379"
+  },
+  "1772740878944": {
+    "type": "guess",
+    "name": "Astolfo",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772740975100": {
+    "type": "question",
+    "text": "¿Tu personaje tiene relación con Ghost Sniper?",
+    "yes": "1772741046438",
+    "no": "1772741046437"
+  },
+  "1772740975101": {
+    "type": "guess",
+    "name": "Korra",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741046437": {
+    "type": "question",
+    "text": "¿Le gustan las niñas?",
+    "yes": "1772741144956",
+    "no": "1772741144955"
+  },
+  "1772741046438": {
+    "type": "question",
+    "text": "¿Tu personaje es una pendeja?",
+    "yes": "1772741525802",
+    "no": "1772741525801"
+  },
+  "1772741144955": {
+    "type": "guess",
+    "name": "Albert Einstein",
+    "desc": "Físico teórico, conocido por la relatividad y su influencia en la ciencia moderna."
+  },
+  "1772741144956": {
+    "type": "guess",
+    "name": "Jeffrey Epstein",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741214761": {
+    "type": "guess",
+    "name": "Jairo",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741214762": {
+    "type": "question",
+    "text": "¿Le gusta el cp7?",
+    "yes": "1772741310640",
+    "no": "1772741310639"
+  },
+  "1772741310639": {
+    "type": "guess",
+    "name": "Hermis",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741310640": {
+    "type": "guess",
+    "name": "Ghost Sniper",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741391379": {
+    "type": "guess",
+    "name": "Mario",
+    "desc": "Icono de Nintendo: plomero que salva el Reino Champiñón, ampliamente reconocible."
+  },
+  "1772741391380": {
+    "type": "guess",
+    "name": "James (Bot)",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741525801": {
+    "type": "guess",
+    "name": "Jeffrey Epstein",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741525802": {
+    "type": "question",
+    "text": "¿Es odiada por Ghost Sniper?",
+    "yes": "1772741609669",
+    "no": "1772741609668"
+  },
+  "1772741609668": {
+    "type": "guess",
+    "name": "Martina",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741609669": {
+    "type": "guess",
+    "name": "Juliak",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772741703933": {
+    "type": "question",
+    "text": "¿Es Simp?",
+    "yes": "1772858086105",
+    "no": "1772858086104"
+  },
+  "1772741703934": {
+    "type": "guess",
+    "name": "Absalón (Axel)",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772858086104": {
+    "type": "guess",
+    "name": "Francis",
+    "desc": "Añadido por un usuario irrelevante."
+  },
+  "1772858086105": {
+    "type": "guess",
+    "name": "Jairo",
+    "desc": "Añadido por la autoridad suprema."
+  }
+}
