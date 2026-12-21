@@ -1,58 +1,14 @@
 import path from 'path';
-import { fileURLToPath } from 'url';
-import Database from 'better-sqlite3';
 import { getCleanId, stripDeviceFromJid, resolveParticipantMatch, resolveMentionForChat, getUserProfile, getPreferredName, detectUserInNaturalText, findUserByName } from './lib/profiles.js';
 import { patchAudioStickerProto, unwrapAudioStickerContent } from './lib/audio_sticker.js';
+import { getStore, setStore, readJsonSafe } from './lib/sqlite.js';
+import { loadEconomyDB, saveEconomyDB, getUserEconomy } from './lib/economy.js';
+import { extractTagAllDirective, applyIntentFallbacks } from './lib/intent_router.js';
+import { runJamesAgent } from './lib/ai_agent.js';
+
+export { extractTagAllDirective };
 
 patchAudioStickerProto();
-
-const { runJamesAgent } = await import(`./lib/ai_agent.js?v=${Date.now()}`);
-for (const relPath of [
-    './commands/Juego/regalar.js',
-    './commands/Juego/top.js',
-    './commands/Juego/personajes.js',
-    './commands/Juego/buscar.js',
-    './commands/Juego/rp.js',
-    './commands/Juego/claim.js',
-    './commands/Owner/quitar.js',
-    './commands/Economia/tarea.js',
-    './commands/Economia/diario.js',
-    './commands/Economia/dinero.js',
-    './commands/Economia/ricos.js',
-    './commands/Economia/apostar.js',
-    './commands/Economia/ruleta.js',
-    './commands/Social/perfil.js',
-    './commands/Social/marry.js',
-    './commands/Grupo/kick.js',
-    './commands/Grupo/promote.js',
-    './commands/Grupo/demote.js',
-    './commands/Grupo/tagall.js',
-    './commands/Descargas/Play.js',
-    './commands/Descargas/Playvideo.js',
-    './commands/Descargas/ig.js',
-    './commands/Descargas/TikTok.js',
-    './commands/Descargas/x.js',
-    './commands/Descargas/ph.js',
-    './commands/Descargas/m.js',
-    './commands/Descargas/robarvideo.js',
-    './commands/Herramientas/saudio.js',
-    './commands/Herramientas/internet.js',
-    './commands/Herramientas/number.js',
-    './commands/Owner/addmoney.js'
-]) {
-    try {
-        const mod = await import(`${relPath}?v=${Date.now()}`);
-        const cmd = mod.default;
-        if (cmd && cmd.name && global.commands) {
-            global.commands.set(cmd.name, cmd);
-            if (cmd.alias) cmd.alias.forEach(a => global.commands.set(a, cmd));
-        }
-    } catch (err) {
-        console.error('[HOT-RELOAD ERROR]', relPath, err.message);
-    }
-}
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const styleText = (text) => {
     return text.split('').map(char => {
@@ -64,75 +20,60 @@ const styleText = (text) => {
     }).join('');
 };
 
-const SPANISH_NUM_WORDS = {
-    medio: 0.5, media: 0.5, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5,
-    seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, quince: 15, veinte: 20,
-    treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80,
-    noventa: 90, cien: 100, ciento: 100, doscientos: 200, trescientos: 300, quinientos: 500
-};
-
-function extractCoinAmountToken(rawText = '') {
-    const clean = String(rawText).replace(/@\d+/g, '');
-    const scaledDigits = clean.match(/(\d+(?:[.,]\d+)?)\s*(mill[oó]n(?:es)?|mil)\b(?=\s*(?:de\s+)?(?:monedas?|coins?|dinero|cr[eé]ditos?))/i);
-    if (scaledDigits) {
-        const base = Number(scaledDigits[1].replace(',', '.'));
-        const mult = /^mil$/i.test(scaledDigits[2]) ? 1000 : 1_000_000;
-        if (Number.isFinite(base) && base > 0) return String(Math.floor(base * mult));
-    }
-
-    const coinMatch =
-        clean.match(/(\d[\d,.]*(?:\s*[km])?)\s*(?:monedas?|coins?|dinero|cr[eé]ditos?)\b/i) ||
-        clean.match(/\b(?:monedas?|coins?|dinero|cr[eé]ditos?)\b(?:\s+(?:de|por))?\s*(\d[\d,.]*(?:\s*[km])?)\b/i);
-    if (coinMatch?.[1]) return coinMatch[1].replace(/\s+/g, '');
-
-    const wordsMatch = clean.match(/\b(medi[oa]|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien(?:to)?|doscientos|trescientos|quinientos)\s+(mill[oó]n(?:es)?|mil)\b(?=\s*(?:de\s+)?(?:monedas?|coins?|dinero|cr[eé]ditos?))/i);
-    if (wordsMatch) {
-        const base = SPANISH_NUM_WORDS[wordsMatch[1].toLowerCase()];
-        const mult = /^mil$/i.test(wordsMatch[2]) ? 1000 : 1_000_000;
-        if (base) return String(Math.floor(base * mult));
-    }
-    return null;
-}
-
-const sqliteDb = new Database('james_database.db');
-sqliteDb.exec(`CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT)`);
+const SETTINGS_JSON_PATH = path.join(process.cwd(), 'settings.json');
 
 const dbCache = {
     settings: {},
     juegos: {},
-    economy: {},
     afk: {}
 };
 
 const loadAllDbs = () => {
-    const stmt = sqliteDb.prepare('SELECT value FROM store WHERE key = ?');
     for (const key of Object.keys(dbCache)) {
-        const row = stmt.get(key);
-        if (row) {
-            try {
-                dbCache[key] = JSON.parse(row.value);
-            } catch {
-                dbCache[key] = {};
-            }
-        } else {
-            dbCache[key] = {};
-        }
+        const fallback = key === 'settings' ? readJsonSafe(SETTINGS_JSON_PATH, {}) : {};
+        dbCache[key] = getStore(key, fallback);
     }
 };
 loadAllDbs();
 
-let saveTimeouts = {};
-const saveDb = (key) => {
-    if (saveTimeouts[key]) clearTimeout(saveTimeouts[key]);
-    saveTimeouts[key] = setTimeout(() => {
+const saveTimeouts = {};
+const saveDb = (key, { immediate = false } = {}) => {
+    if (!(key in dbCache)) return;
+    if (saveTimeouts[key]) {
+        clearTimeout(saveTimeouts[key]);
+        delete saveTimeouts[key];
+    }
+
+    const persist = () => {
         try {
-            const stmt = sqliteDb.prepare('INSERT OR REPLACE INTO store (key, value) VALUES (?, ?)');
-            stmt.run(key, JSON.stringify(dbCache[key]));
+            setStore(key, dbCache[key]);
         } catch (e) {
             console.error(`Error guardando en SQLite la DB ${key}:`, e);
         }
+    };
+
+    if (immediate) {
+        persist();
+        return;
+    }
+
+    saveTimeouts[key] = setTimeout(() => {
+        delete saveTimeouts[key];
+        persist();
     }, 3000);
 };
+
+export function flushPendingDbs() {
+    for (const key of Object.keys(saveTimeouts)) {
+        clearTimeout(saveTimeouts[key]);
+        delete saveTimeouts[key];
+        try {
+            setStore(key, dbCache[key]);
+        } catch (e) {
+            console.error(`Error haciendo flush en SQLite de ${key}:`, e);
+        }
+    }
+}
 
 global.jamesUserGuard = global.jamesUserGuard || new Map();
 const userGuard = global.jamesUserGuard;
@@ -153,47 +94,6 @@ const processedMessages = new Set();
 
 global.metadataCache = global.metadataCache || {};
 const metadataCache = global.metadataCache;
-
-export const extractTagAllDirective = (rawBody, botIds = [], quotedText = '') => {
-    let clean = String(rawBody || '');
-    for (const id of (botIds || [])) {
-        const cleanBot = String(id || '').replace(/\D/g, '');
-        if (cleanBot) {
-            clean = clean.replace(new RegExp(`@${cleanBot}(?:@[a-z0-9._-]+)?\\b`, 'gi'), ' ');
-        }
-    }
-    clean = clean.replace(/\bjames\b/gi, ' ').replace(/\s+/g, ' ').trim();
-    if (!clean) return { isTagAllRequest: false, message: '' };
-
-    if (/\b(?:c[oó]mo\s+(?:funciona|se\s+usa)|qu[eé]\s+(?:hace|es|significa)|para\s+qu[eé]\s+sirve|explica(?:me)?|tienes\s+(?:un\s+|alg[uú]n\s+)?comando|cu[aá]l\s+es\s+el\s+comando|existe\s+(?:un\s+)?comando)\b/i.test(clean)) {
-        return { isTagAllRequest: false, message: '' };
-    }
-    if (/\bno\s+(?:les?\s+)?(?:digas|avises|notifiques|comuniques|mandes|etiquetes|menciones|invoques|hables|llames)\b/i.test(clean)) {
-        return { isTagAllRequest: false, message: '' };
-    }
-
-    const explicitTagAll = clean.match(/(?:^|[\s,!.:;-])#?tagall\b([\s\S]*)$/i);
-    const naturalMatch = !explicitTagAll && clean.match(
-        /(?:^|[\s,!.:;-])(?:dile(?:s)?|decir(?:le|les)?|digan(?:le|les)?|di|av[ií]sa(?:r(?:le|les)?|le|les)?|notifica(?:r(?:le|les)?|le|les)?|comunica(?:r(?:le|les)?|le|les)?|m[aá]nda(?:r(?:le|les)?|le|les)?\s+(?:un\s+)?(?:aviso|mensaje)|h[aá]bla(?:r(?:le|les)?|le|les)?|etiqueta(?:r(?:los?|las?)?|los?|las?)?|menciona(?:r(?:los?|las?)?|los?|las?)?|invoca(?:r(?:los?|las?)?|los?|las?)?|ll[aá]ma(?:r(?:le|les|los?)?|le|les|los?)?)(?:\s+(?:esto|eso))?\s+(?:a\s+(?:tod[oa]s(?:\s+los\s+(?:del\s+grupo|miembros|integrantes))?|todo\s+el\s+(?:grupo|mundo|chat))|al\s+(?:grupo|chat)(?:\s+entero)?)(?:\s+en\s+(?:el\s+)?(?:grupo|chat))?\b([\s\S]*)$/i
-    );
-
-    const match = explicitTagAll || naturalMatch;
-    if (!match) return { isTagAllRequest: false, message: '' };
-
-    let extracted = (match[1] || '').trim();
-    extracted = extracted.replace(/^[,:.\-–—\s]+/, '');
-    extracted = extracted.replace(/^(?:(?:por\s+favor|de\s+favor|pls|please|ahorita|ahora)\b[\s,:-]*)+/i, '');
-    extracted = extracted.replace(/^(?:y\s+)?(?:dile(?:s)?|av[ií]sa(?:le|les)?|notifica(?:les?)?|pon(?:le|les)?|escr[ií]be(?:le|les)?|diciendo|avisando|informando)\b[\s,:-]*/i, '');
-    extracted = extracted.replace(/^para\s+(?:decir(?:les)?|avisar(?:les)?|informar(?:les)?)\b[\s,:-]*/i, '');
-    extracted = extracted.replace(/^(?:para\s+que|(?:de\s+)?que)\b[\s,:-]*/i, '');
-    extracted = extracted.replace(/^["'“”«»]+|["'“”«»]+$/g, '').trim();
-
-    if ((!extracted || /^(?:esto|eso|este\s+mensaje|el\s+mensaje)$/i.test(extracted)) && String(quotedText || '').trim()) {
-        extracted = String(quotedText).trim();
-    }
-
-    return { isTagAllRequest: true, message: extracted };
-};
 
 export default async function handler(sock, m) {
     const startTime = performance.now();
@@ -271,9 +171,10 @@ export default async function handler(sock, m) {
                 if ((c === 'v' && ['v', 'si', 'verdadero'].includes(respuestaUsuario)) || (c === 'f' && ['f', 'no', 'falso'].includes(respuestaUsuario))) gano = true;
             }
             if (gano) {
-                if (!dbCache.economy[sender]) dbCache.economy[sender] = { balance: 0 };
-                dbCache.economy[sender].balance += juegoActivo.recompensa;
-                saveDb('economy');
+                const econDb = loadEconomyDB();
+                const econUser = getUserEconomy(econDb, sender);
+                econUser.coins += Number(juegoActivo.recompensa) || 0;
+                saveEconomyDB(econDb);
                 await sock.sendMessage(from, { text: `🎉 *${styleText("CORRECTO")}* @${userNumber}\n💰: ${styleText("+" + juegoActivo.recompensa)}`, mentions: [sender] }, { quoted: msg });
                 delete dbCache.juegos[from];
                 saveDb('juegos');
@@ -285,7 +186,7 @@ export default async function handler(sock, m) {
     const userProfile = getUserProfile(sender, pushName);
     const preferredName = getPreferredName(sender, pushName);
     const safeOwners = global.owner || [];
-    const esCreador = safeOwners.some(o => o[0] == userNumber);
+    const esCreador = safeOwners.some(o => String(o[0]) === String(userNumber));
     const modsList = [...(global.mods || []), ...(global.db?.mods || [])];
     const esMod = modsList.some(m => m === sender || m.split('@')[0].split(':')[0] === userNumber) || esCreador;
 
@@ -572,140 +473,22 @@ export default async function handler(sock, m) {
             hasActiveAkinator
         });
 
-        if ((isAdmin || esCreador) && (otherMentionsFull.length > 0 || quotedSenderNumber)) {
-            if (/\b(saca|sacar|expulsa|expulsar|echale|echa|echar|banea|banear)\s+(?:a\s+|al\s+|del\s+grupo\s+a\s+)?/i.test(body)) {
-                aiCmdName = 'kick';
-                if (!aiArgs || aiArgs.length === 0) aiArgs = [`@${otherMentions[0] || quotedSenderNumber}`];
-            } else if (/\b(dale\s+admin|haz\s+admin|pon\s+de\s+admin|ascender|dar\s+admin)\b/i.test(body)) {
-                aiCmdName = 'promote';
-                if (!aiArgs || aiArgs.length === 0) aiArgs = [`@${otherMentions[0] || quotedSenderNumber}`];
-            } else if (/\b(quitale\s+el\s+admin|quitale\s+admin|quita\s+admin|degrada|quitar\s+admin)\b/i.test(body)) {
-                aiCmdName = 'demote';
-                if (!aiArgs || aiArgs.length === 0) aiArgs = [`@${otherMentions[0] || quotedSenderNumber}`];
-            }
-        }
-
-        if (!aiCmdName) {
-            const musicMatch = body.match(/\b(?:descarga(?:me)?|baja(?:me)?|pon(?:me)?|busca(?:me)?|reproduce)\s+(?:la\s+|una\s+|alguna\s+|el\s+)?(?:canci[oó]n|m[uú]sica|rola|tema|audio|mp3)\s*(?:de\s+|llamad[ao]\s+|que\s+se\s+llama\s+)?(.+)/i);
-            if (musicMatch && musicMatch[1]) {
-                aiCmdName = 'play';
-                aiArgs = [musicMatch[1].replace(/^["']|["']$/g, '').trim()];
-            }
-        }
-
-        if (esCreador && !/\b(apuesta|apuestas|apostar|momios?|over|under|altas|bajas|boletos?|ruleta|roulette|casino)\b/i.test(body) && (!aiCmdName || aiCmdName === 'dinero' || (aiCmdName === 'addmoney' && (!aiArgs || aiArgs.length === 0)))) {
-            const hasAddMoneyVerb = /\b(?:dale|darle|agrega(?:me|le)?|agr[eé]ga(?:me|le)?|a[ñn]ade(?:me|le)?|a[ñn][aá]de(?:me|le)?|pon(?:me|le)?|suma(?:me|le)?|s[uú]ma(?:me|le)?|dame|deposita(?:me|le)?|depos[ií]ta(?:me|le)?|mete(?:me|le)?|m[eé]te(?:me|le)?)\b/i.test(body);
-            if (hasAddMoneyVerb) {
-                const amountToken = extractCoinAmountToken(body);
-                if (amountToken) {
-                    const wantsSelf = /\b(?:dame|agregame|agr[eé]game|a[ñn]ademe|a[ñn][aá]deme|ponme|sumame|s[uú]mame|depositame|depos[ií]tame|meteme|m[eé]teme|mi\s+cuenta)\b|\b(?:para|a)\s+m[ií](?![a-zA-Záéíóúñ])/i.test(body);
-                    const targetMention = otherMentions[0] || (!wantsSelf && quotedSender && !isBotId(quotedSender) ? quotedSenderNumber : null);
-                    aiCmdName = 'addmoney';
-                    aiArgs = targetMention ? [`@${targetMention}`, amountToken] : [amountToken];
-                }
-            }
-        }
-
-        if (aiCmdName && ['marry', 'casarse', 'boda', 'proponer', 'aceptar', 'rechazar', 'divorcio'].includes(aiCmdName)) {
-            if (!/\b(casar|casame|c[aá]same|c[aá]sate|marry|boda|matrimonio|divorci|acept|rechaz)\b/i.test(body)) {
-                aiCmdName = null;
-                aiArgs = [];
-            }
-        }
-
-        const hasRouletteCue = /\b(ruleta|roulette|casino)\b/i.test(body) || /\b(apuesta|apuestale|apu[eé]stale|apostar|juega|gira)\b.*\b(al?\s+(?:color\s+)?(?:rojo|negro|verde|par|impar)|docena\s*[123]|columna\s*[123])\b/i.test(body);
-        if (aiCmdName === 'apostar' && hasRouletteCue) {
-            aiCmdName = 'ruleta';
-            aiArgs = (aiArgs || []).filter(a => !/^(ruleta|roulette|casino)$/i.test(String(a).trim()));
-        }
-        const isSportsBetAsk = !hasRouletteCue && /\b(apuesta|apuestas|apostar|apostarle|apostemos|apu[eé]stale|apuestale|momios|boletos?\s+de\s+apuesta|mis\s+apuestas|revisa(?:r)?\s+(?:las\s+|mis\s+)?apuestas)\b/i.test(body);
-        const sportsScheduleMatch = !hasRouletteCue && body.match(/\b(?:partidos|juegos|peleas|cartelera|agenda)\s+(?:de\s+(?:la\s+|los\s+|el\s+)?)?(nba|nfl|ufc|f[uú]tbol|futbol|liga\s*mx|champions|la\s*liga|premier|nhl|mlb|tenis|hoy)\b/i);
-        if (!aiCmdName && hasRouletteCue) {
-            if (/\b(stats|estad[ií]sticas|historial|calientes)\b/i.test(body)) {
-                aiCmdName = 'ruleta';
-                aiArgs = ['stats'];
-                reply = '';
-            } else if (/\b(ranking|top)\b/i.test(body)) {
-                aiCmdName = 'ruleta';
-                aiArgs = ['ranking'];
-                reply = '';
-            } else if (/\b(mesa|tablero|ayuda|reglas|ver|abre|abrir|muestra)\b/i.test(body) && !/\d|rojo|negro|verde|par|impar|docena|columna|bajo|alto|todo|mitad|moneda/i.test(body)) {
-                aiCmdName = 'ruleta';
-                aiArgs = [];
-                reply = '';
-            } else {
-                const tokens = body
-                    .replace(/\bjames\b/gi, ' ')
-                    .replace(/\b(en\s+la\s+|en\s+el\s+)?(ruleta|roulette|casino)\b/gi, ' ')
-                    .replace(/\b(apuesta(?:me|le)?|apu[eé]sta(?:me|le)?|apostar|apostarle|juega|jugar|gira|girar|ponle|metele|m[eé]tele)\b/gi, ' ')
-                    .trim()
-                    .split(/\s+/)
-                    .filter(Boolean);
-                aiCmdName = 'ruleta';
-                aiArgs = tokens;
-                reply = '';
-            }
-        }
-        if (!aiCmdName && (isSportsBetAsk || sportsScheduleMatch)) {
-            if (/\b(mis\s+apuestas|mis\s+boletos|historial)\b/i.test(body)) {
-                aiCmdName = 'apostar';
-                aiArgs = ['mis'];
-                reply = '';
-            } else if (/\b(revisa|revisar|cobra|cobrar|liquida|liquidar)\b/i.test(body)) {
-                aiCmdName = 'apostar';
-                aiArgs = ['revisar'];
-                reply = '';
-            } else if (/\b(ranking|top)\b/i.test(body)) {
-                aiCmdName = 'apostar';
-                aiArgs = ['ranking'];
-                reply = '';
-            } else if (sportsScheduleMatch) {
-                const rawSport = sportsScheduleMatch[1].toLowerCase().replace(/\s+/g, '');
-                aiCmdName = 'apostar';
-                aiArgs = rawSport === 'hoy' ? [] : [rawSport];
-                reply = '';
-            } else if (isSportsBetAsk) {
-                const tokens = body
-                    .replace(/\bjames\b/gi, ' ')
-                    .replace(/\b(apuesta(?:me|le)?|apu[eé]sta(?:me|le)?|apostar|apostarle|apostemos|ponle|metele|m[eé]tele)\b/gi, ' ')
-                    .trim()
-                    .split(/\s+/)
-                    .filter(Boolean);
-                aiCmdName = 'apostar';
-                aiArgs = tokens;
-                reply = '';
-            }
-        }
-        if (aiCmdName === 'apostar' || aiCmdName === 'ruleta') {
-            aiArgs = (aiArgs || []).map(a => String(a).replace(/^#+/, '').trim()).filter(a => a && a.toLowerCase() !== 'pick');
-            if (reply && reply.length > 140) reply = '';
-        }
-
-        let cleanTagAllArgs = null;
-        const normalizedAiCmd = String(aiCmdName || '').toLowerCase();
-        const isTagAllCmd = ['tagall', 'todos', 'everyone', 'aviso', 'notificar', 'invocar'].includes(normalizedAiCmd);
-        const isSpamRefusalReply = /\b((?:no\s+(?:quiero|puedo|voy\s+a|hago)|evito|prefiero\s+no)\s+(?:hacer\s+|mandar\s+)?spam|ser[ií]a\s+spam|hacer\s+spam|molestar\s+a\s+todos|no\s+(?:quiero|puedo|voy\s+a)\s+(?:etiquetar|mencionar|invocar)\s+a\s+todos)\b/i.test(reply || '');
-        if (isGroup && (tagAllDirective.isTagAllRequest || isTagAllCmd)) {
-            if (isAdmin || esCreador) {
-                aiCmdName = 'tagall';
-                const extractedMsg = tagAllDirective.isTagAllRequest
-                    ? tagAllDirective.message
-                    : (Array.isArray(aiArgs) ? aiArgs.join(' ').trim() : '');
-                cleanTagAllArgs = extractedMsg ? [extractedMsg] : [];
-                aiArgs = cleanTagAllArgs;
-                reply = '';
-            } else if (isSpamRefusalReply) {
-                reply = 'Solo los admins del grupo o mi creador pueden usar #tagall.';
-            }
-        }
-
-        const isMetaAudioStickerAsk = /^(?:qu[eé]\s+(?:es|hace)|c[oó]mo\s+(?:funciona|se\s+usa)|explica)/i.test(body.replace(/\bjames\b/gi, '').trim());
-        const wantsAudioSticker = !isMetaAudioStickerAsk && /\b(saudio|audiosticker|stickeraudio|stickers?\s+(?:con|de)\s+(?:audio|sonido)|(?:haz|hazlo|hazme|crea|creame|convierte|convi[eé]rtelo|pasa|pasalo)\b[\s\S]{0,25}\bsticker\s+(?:con|de)\s+(?:audio|sonido))\b/i.test(body);
-        if (wantsAudioSticker && (!aiCmdName || ['sticker', 's', 'stiker', 'pegatina', 'robar', 'smsj'].includes(String(aiCmdName).toLowerCase()))) {
-            aiCmdName = 'saudio';
-            aiArgs = [];
-            if (reply && reply.length > 140) reply = '';
-        }
+        let cleanTagAllArgs;
+        ({ reply, command: aiCmdName, args: aiArgs, cleanTagAllArgs } = applyIntentFallbacks({
+            body,
+            reply,
+            aiCmdName,
+            aiArgs,
+            isGroup,
+            isAdmin,
+            esCreador,
+            otherMentions,
+            otherMentionsFull,
+            quotedSender,
+            quotedSenderNumber,
+            isBotId,
+            tagAllDirective
+        }));
 
         if (reply) {
             const replyMentionsSet = new Set();

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'url';
 import qrcode from 'qrcode-terminal';
 import readline from 'readline';
 import 'dotenv/config';
-import Database from 'better-sqlite3';
 import { startSportsbookMonitor } from './lib/sportsbook.js';
+import { getStore, readJsonSafe, writeJsonAtomic, closeSqliteDb } from './lib/sqlite.js';
 
 try {
     const dbModule = await import('./lib/database.js');
@@ -23,23 +23,20 @@ const color = (text, colorCode) => `\x1b[${colorCode}m${text}\x1b[0m`;
 global.commands = new Map();
 
 const storePath = path.join(__dirname, 'james_contactos.json');
-global.store = { contacts: {} };
+global.store = { contacts: readJsonSafe(storePath, {}) };
 
-if (fs.existsSync(storePath)) {
+const saveContacts = () => {
     try {
-        global.store.contacts = JSON.parse(fs.readFileSync(storePath, 'utf-8'));
+        writeJsonAtomic(storePath, global.store.contacts);
     } catch (e) {
-        console.log(color("[STORE] Archivo de contactos corrupto. Empezando en blanco.", '31'));
+        console.error(color(`[STORE] Error guardando contactos: ${e.message}`, '31'));
     }
-}
+};
 
-setInterval(() => {
-    try {
-        fs.writeFileSync(storePath, JSON.stringify(global.store.contacts, null, 2));
-    } catch (e) {}
-}, 30_000);
+const contactsTimer = setInterval(saveContacts, 30_000);
+if (contactsTimer.unref) contactsTimer.unref();
 
-const sqliteDb = new Database('james_database.db');
+const SETTINGS_JSON_PATH = path.join(__dirname, 'settings.json');
 
 let handlerModule;
 const loadHandler = async () => {
@@ -51,19 +48,27 @@ const loadHandler = async () => {
     }
 };
 
-const handlerPath = path.join(__dirname, 'handler.js');
-fs.watchFile(handlerPath, () => {
-    console.log(color('[SYSTEM] 🔄 Cambio en handler.js. Recargando...', '35'));
-    loadHandler();
-});
+let watchersRegistered = false;
+const registerWatchers = () => {
+    if (watchersRegistered) return;
+    watchersRegistered = true;
 
-for (const libFile of ['ai_agent.js', 'web_search.js', 'profiles.js', 'sportsbook.js', 'audio_sticker.js', 'media_dl.js']) {
-    const libPath = path.join(__dirname, 'lib', libFile);
-    fs.watchFile(libPath, () => {
-        console.log(color(`[SYSTEM] 🔄 Cambio en lib/${libFile}. Recargando handler...`, '35'));
+    const handlerPath = path.join(__dirname, 'handler.js');
+    fs.unwatchFile(handlerPath);
+    fs.watchFile(handlerPath, () => {
+        console.log(color('[SYSTEM] 🔄 Cambio en handler.js. Recargando...', '35'));
         loadHandler();
     });
-}
+
+    for (const libFile of ['ai_agent.js', 'web_search.js', 'profiles.js', 'sportsbook.js', 'audio_sticker.js', 'media_dl.js', 'intent_router.js']) {
+        const libPath = path.join(__dirname, 'lib', libFile);
+        fs.unwatchFile(libPath);
+        fs.watchFile(libPath, () => {
+            console.log(color(`[SYSTEM] 🔄 Cambio en lib/${libFile}. Recargando handler...`, '35'));
+            loadHandler();
+        });
+    }
+};
 
 const commandsFolder = path.join(__dirname, 'commands');
 const readCommands = async (folder) => {
@@ -114,12 +119,19 @@ const askQuestion = (query) => {
     }));
 };
 
+let initialized = false;
+let reconnectAttempts = 0;
+
 async function startBot() {
     console.log(color("--- INICIANDO CONEXIÓN TURBO (V3) ---", '36'));
 
-    await readCommands(commandsFolder);
-    await loadHandler();
-    console.log(color(`[SYSTEM] ${global.commands.size} comandos listos para ser ignorados.`, '33'));
+    if (!initialized) {
+        initialized = true;
+        registerWatchers();
+        await readCommands(commandsFolder);
+        await loadHandler();
+        console.log(color(`[SYSTEM] ${global.commands.size} comandos listos para ser ignorados.`, '33'));
+    }
 
     const { state, saveCreds } = await useMultiFileAuthState('auth_james_v3');
     const { version } = await fetchLatestBaileysVersion();
@@ -189,17 +201,21 @@ async function startBot() {
         }
 
         if (connection === 'close') {
-            const reason = lastDisconnect.error?.output?.statusCode;
+            const reason = lastDisconnect?.error?.output?.statusCode;
             const shouldReconnect = reason !== DisconnectReason.loggedOut;
             console.log(color(`[CONN] Cerrado (${reason}). Reconectando: ${shouldReconnect}`, '31'));
 
             if (shouldReconnect) {
-                setTimeout(() => startBot(), 3000);
+                reconnectAttempts++;
+                const delayMs = Math.min(30_000, 3000 * (2 ** Math.min(reconnectAttempts - 1, 4)));
+                console.log(color(`[CONN] Reintentando en ${Math.round(delayMs / 1000)}s (intento #${reconnectAttempts})...`, '33'));
+                setTimeout(() => startBot(), delayMs);
             } else {
                 console.log(color('[FATAL] Sesión muerta. Borra auth_james_v3 y asume las consecuencias.', '31'));
                 process.exit(1);
             }
         } else if (connection === 'open') {
+            reconnectAttempts = 0;
             global.__jamesSock = sock;
             startSportsbookMonitor(sock);
             console.log(color(`[CONN] ✅ CONECTADO Y ESPERANDO ÓRDENES.`, '32'));
@@ -238,12 +254,8 @@ async function startBot() {
         const { id, participants, action } = update;
 
         try {
-            const stmt = sqliteDb.prepare("SELECT value FROM store WHERE key = 'settings'");
-            const row = stmt.get();
-            if (!row) return;
-
-            const settings = JSON.parse(row.value);
-            const groupSet = settings[id];
+            const settings = getStore('settings', readJsonSafe(SETTINGS_JSON_PATH, {}));
+            const groupSet = settings?.[id];
 
             if (!groupSet || !groupSet.welcome) return;
 
@@ -265,7 +277,7 @@ async function startBot() {
                     let urlFoto;
                     try {
                         urlFoto = await sock.profilePictureUrl(jid, 'image');
-                    } catch (error) {
+                    } catch {
                         urlFoto = 'https://upload.wikimedia.org/wikipedia/commons/a/ac/Default_pfp.jpg';
                     }
 
@@ -306,7 +318,17 @@ async function startBot() {
     });
 }
 
-process.on('uncaughtException', (err) => console.log(color(`[ERROR FATAL] ${err.message}`, '31')));
-process.on('unhandledRejection', (err) => console.log(color(`[PROMESA ROTA] ${err.message}`, '31')));
+const gracefulShutdown = (signal) => {
+    console.log(color(`\n[SYSTEM] Señal ${signal} recibida. Guardando estado y cerrando...`, '33'));
+    try { handlerModule?.flushPendingDbs?.(); } catch {}
+    saveContacts();
+    closeSqliteDb();
+    process.exit(0);
+};
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('uncaughtException', (err) => console.error(color(`[ERROR FATAL] ${err?.stack || err?.message || err}`, '31')));
+process.on('unhandledRejection', (err) => console.error(color(`[PROMESA ROTA] ${err?.stack || err?.message || err}`, '31')));
 
 startBot();
