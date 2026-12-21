@@ -1,7 +1,7 @@
 export default {
     name: 'ping',
     alias: ['p'],
-    category: 'info',
+    category: 'Info',
     desc: 'Muestra la velocidad interna del bot y la latencia con WhatsApp.',
     run: async (sock, msg, args, { from, styleText, startTime }) => {
 

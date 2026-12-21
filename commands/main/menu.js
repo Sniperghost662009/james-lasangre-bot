@@ -66,10 +66,10 @@ const refreshRemoteImageInBackground = (url) => {
 export default {
     name: 'menu',
     alias: ['help', 'ayuda', 'comandos', 'h'],
-    category: 'main',
+    category: 'Main',
     desc: 'Despliega la lista de herramientas disponibles para distraerte del vacío existencial.',
 
-    run: async (sock, msg, args, { pushName = 'Mortal', styleText = (t) => t, prefix = '#', settings = {} }) => {
+    run: async (sock, msg, args, { pushName = 'Mortal', styleText = (t) => t, prefix = '#', settings = {}, esCreador = false }) => {
         try {
 
             if (settings.botImage && settings.botImage.startsWith('http')) {
@@ -83,14 +83,15 @@ export default {
 
             if (!global.commands) throw new Error("global.commands está vacío.");
 
+            const cacheKey = `${global.commands.size}:${prefix}:${esCreador ? 1 : 0}`;
             let commandsBlock = global.menuMediaCache.commandsBlock;
-            if (!commandsBlock || global.menuMediaCache.commandsCount !== global.commands.size || global.menuMediaCache.commandsPrefix !== prefix) {
+            if (!commandsBlock || global.menuMediaCache.commandsCacheKey !== cacheKey) {
                 const commands = Array.from(global.commands.values());
                 const categories = {};
 
                 commands.forEach(cmd => {
                     if (!cmd || !cmd.name) return;
-                    if (cmd.category === 'dev' && !settings.isCreator) return;
+                    if (cmd.category?.toLowerCase() === 'dev' && !esCreador) return;
 
                     const cat = cmd.category ? cmd.category.toLowerCase() : 'otros';
                     if (!categories[cat]) categories[cat] = [];
@@ -114,8 +115,7 @@ export default {
                 }
 
                 global.menuMediaCache.commandsBlock = block;
-                global.menuMediaCache.commandsCount = global.commands.size;
-                global.menuMediaCache.commandsPrefix = prefix;
+                global.menuMediaCache.commandsCacheKey = cacheKey;
                 commandsBlock = block;
             }
 

@@ -15,7 +15,8 @@ export default {
         }
 
         const mentioned = msg.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
-        const target = mentioned[0] ? mentioned[0] : (args[0] ? args[0].replace(/[^0-9]/g, '') + '@s.whatsapp.net' : null);
+        const rawDigits = args[0] ? args[0].replace(/\D/g, '') : '';
+        const target = mentioned[0] || (rawDigits.length >= 7 ? `${rawDigits}@s.whatsapp.net` : null);
 
         if (!target) {
             return sock.sendMessage(from, {

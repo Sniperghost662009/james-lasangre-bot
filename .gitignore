@@ -8,3 +8,10 @@ james_contactos.json
 tmp/
 temp/
 *.log
+*.tmp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+.vscode/
+coverage/

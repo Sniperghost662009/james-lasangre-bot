@@ -1,9 +1,9 @@
-import fs from 'fs';
 import path from 'path';
 import { downloadContentFromMessage } from '@whiskeysockets/baileys';
 import axios from 'axios';
 import FormData from 'form-data';
 import { fileTypeFromBuffer } from 'file-type';
+import { writeJsonAtomic } from '../../lib/json_store.js';
 
 let saveDatabase = () => {};
 try {
@@ -18,7 +18,7 @@ const uploadImage = async (buffer) => {
     try {
         const type = await fileTypeFromBuffer(buffer);
         if (type) ext = type.ext;
-    } catch (e) {}
+    } catch {}
 
     const form = new FormData();
     form.append('reqtype', 'fileupload');
@@ -33,15 +33,21 @@ const uploadImage = async (buffer) => {
 
     if (res.data && typeof res.data === 'string' && res.data.startsWith('http')) {
         return res.data;
-    } else {
-        throw new Error('API Catbox falló.');
     }
+    throw new Error('API Catbox falló.');
+};
+
+const extractTargetJid = (m, value) => {
+    const mentioned = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
+    if (mentioned) return mentioned;
+    const digits = String(value || '').replace(/\D/g, '');
+    return digits.length >= 7 ? `${digits}@s.whatsapp.net` : null;
 };
 
 export default {
     name: 'setup',
     alias: ['settings', 'ajustes'],
-    category: 'owner',
+    category: 'Owner',
     desc: 'Configura nombre, foto y mods.',
 
     run: async (sock, m, args, { settings, saveDb, esCreador, styleText }) => {
@@ -54,6 +60,10 @@ export default {
         const type = args[0]?.toLowerCase();
         const value = args.slice(1).join(' ');
         const settingsPath = path.join(process.cwd(), 'settings.json');
+        const persistSettings = () => {
+            if (typeof saveDb === 'function') saveDb('settings', { immediate: true });
+            writeJsonAtomic(settingsPath, settings);
+        };
 
         if (!type) {
             return sock.sendMessage(m.key.remoteJid, {
@@ -66,12 +76,11 @@ export default {
                 case 'nombre':
                     if (!value) return sock.sendMessage(m.key.remoteJid, { text: 'falta nombre' }, { quoted: m });
                     settings.botName = value;
-                    if (typeof saveDb === 'function') saveDb('settings');
-                    fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+                    persistSettings();
                     await sock.sendMessage(m.key.remoteJid, { text: `🏷️ Nombre cambiado a: ${value}` }, { quoted: m });
                     break;
 
-                case 'foto':
+                case 'foto': {
                     let stream;
                     if (m.message.imageMessage) {
                         stream = await downloadContentFromMessage(m.message.imageMessage, 'image');
@@ -79,8 +88,7 @@ export default {
                         stream = await downloadContentFromMessage(m.message.extendedTextMessage.contextInfo.quotedMessage.imageMessage, 'image');
                     } else if (value.startsWith('http')) {
                         settings.botImage = value;
-                        if (typeof saveDb === 'function') saveDb('settings');
-                        fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+                        persistSettings();
                         return sock.sendMessage(m.key.remoteJid, { image: { url: value }, caption: '📸 URL guardada.' }, { quoted: m });
                     } else {
                         return sock.sendMessage(m.key.remoteJid, { text: '📸 Responde a una imagen.' }, { quoted: m });
@@ -94,22 +102,21 @@ export default {
                     try {
                         const url = await uploadImage(buffer);
                         settings.botImage = url;
-                        if (typeof saveDb === 'function') saveDb('settings');
-                        fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+                        persistSettings();
                         await sock.sendMessage(m.key.remoteJid, { image: { url: url }, caption: '✅ Foto actualizada.' }, { quoted: m });
                     } catch (err) {
                         console.error(err);
                         await sock.sendMessage(m.key.remoteJid, { text: '❌ Error al subir imagen.' }, { quoted: m });
                     }
                     break;
+                }
 
-                case 'addmod':
-
+                case 'addmod': {
                     if (!global.db) global.db = { mods: [] };
                     if (!global.db.mods) global.db.mods = [];
 
-                    const who = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || value.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
-                    if (!who.includes('@')) return;
+                    const who = extractTargetJid(m, value);
+                    if (!who) return sock.sendMessage(m.key.remoteJid, { text: '⚠️ Menciona a alguien o pasa un número válido.' }, { quoted: m });
 
                     if (!global.db.mods.includes(who)) {
                         global.db.mods.push(who);
@@ -117,15 +124,18 @@ export default {
                         await sock.sendMessage(m.key.remoteJid, { text: `🛡️ Mod agregado.` }, { quoted: m });
                     }
                     break;
+                }
 
-                case 'delmod':
+                case 'delmod': {
                     if (!global.db?.mods) return;
-                    const whoDel = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || value.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
+                    const whoDel = extractTargetJid(m, value);
+                    if (!whoDel) return sock.sendMessage(m.key.remoteJid, { text: '⚠️ Menciona a alguien o pasa un número válido.' }, { quoted: m });
 
                     global.db.mods = global.db.mods.filter(x => x !== whoDel);
                     saveDatabase('mods');
                     await sock.sendMessage(m.key.remoteJid, { text: `🗑️ Mod eliminado.` }, { quoted: m });
                     break;
+                }
             }
         } catch (e) {
             console.error(e);

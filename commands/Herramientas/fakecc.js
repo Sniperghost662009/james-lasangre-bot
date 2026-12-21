@@ -1,7 +1,7 @@
 export default {
     name: 'fakecc',
     alias: ['gencc', 'generar', 'testcc'],
-    category: 'tools',
+    category: 'Herramientas',
     desc: 'Genera una tarjeta falsa válida (Luhn) para pruebas.',
 
     run: async (sock, msg, args, { styleText, from }) => {

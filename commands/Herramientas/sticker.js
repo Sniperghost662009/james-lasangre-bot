@@ -1,7 +1,7 @@
 import { downloadContentFromMessage } from '@whiskeysockets/baileys';
 import fs from 'fs';
 import path from 'path';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import crypto from 'crypto';
 
 let addExif;
@@ -80,29 +80,49 @@ export default {
 
             fs.writeFileSync(inputFile, buffer);
 
-            const ffmpegCommand = `ffmpeg -i "${inputFile}" -vcodec libwebp -vf "scale=512:512:force_original_aspect_ratio=decrease,fps=15,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000" -lossless 0 -compression_level 4 -q:v 50 -loop 0 -ss 00:00:00 -t 00:00:08 -preset picture -an -vsync 0 "${outputFile}"`;
+            const ffmpegArgs = [
+                '-i', inputFile,
+                '-vcodec', 'libwebp',
+                '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,fps=15,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000',
+                '-lossless', '0',
+                '-compression_level', '4',
+                '-q:v', '50',
+                '-loop', '0',
+                '-ss', '00:00:00',
+                '-t', '00:00:08',
+                '-preset', 'picture',
+                '-an',
+                '-vsync', '0',
+                outputFile
+            ];
 
-            exec(ffmpegCommand, async (error) => {
-                if (fs.existsSync(inputFile)) fs.unlinkSync(inputFile);
+            execFile('ffmpeg', ffmpegArgs, async (error) => {
+                try {
+                    if (fs.existsSync(inputFile)) fs.unlinkSync(inputFile);
 
-                if (error) {
-                    console.error("[FFMPEG DEATH]:", error);
-                    return sock.sendMessage(from, { text: '💥 La máquina explotó (El video es demasiado raro o corrupto).' }, { quoted: msg });
-                }
-
-                if (fs.existsSync(outputFile)) {
-                    let stickerBuffer = fs.readFileSync(outputFile);
-
-                    const stats = fs.statSync(outputFile);
-                    if (stats.size > 1000000) {
-                        await sock.sendMessage(from, { text: '⚠️ El sticker salió demasiado gordo (>1MB) y WhatsApp lo rechazaría. Intenta con un video más corto.' }, { quoted: msg });
-                    } else {
-                        try {
-                            if (addExif) stickerBuffer = await addExif(stickerBuffer, userPack, userAuthor);
-                        } catch (e) {}
-                        await sock.sendMessage(from, { sticker: stickerBuffer }, { quoted: msg });
+                    if (error) {
+                        console.error("[FFMPEG DEATH]:", error);
+                        await sock.sendMessage(from, { text: '💥 La máquina explotó (El video es demasiado raro o corrupto).' }, { quoted: msg });
+                        return;
                     }
 
+                    if (fs.existsSync(outputFile)) {
+                        let stickerBuffer = fs.readFileSync(outputFile);
+
+                        const stats = fs.statSync(outputFile);
+                        if (stats.size > 1000000) {
+                            await sock.sendMessage(from, { text: '⚠️ El sticker salió demasiado gordo (>1MB) y WhatsApp lo rechazaría. Intenta con un video más corto.' }, { quoted: msg });
+                        } else {
+                            try {
+                                if (addExif) stickerBuffer = await addExif(stickerBuffer, userPack, userAuthor);
+                            } catch (e) {
+                                console.warn('[STICKER] No se pudo firmar EXIF:', e.message);
+                            }
+                            await sock.sendMessage(from, { sticker: stickerBuffer }, { quoted: msg });
+                        }
+                    }
+                } finally {
+                    if (fs.existsSync(inputFile)) fs.unlinkSync(inputFile);
                     if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
                 }
             });
